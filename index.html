@@ -51,11 +51,17 @@ html,body{overscroll-behavior:none}
 button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 #mtabs,.lb{display:none}
+/* Nút về trang chủ ThanhNhon Apps */
+#home{display:grid;place-items:center;flex:none;min-width:32px;height:32px;padding:0 6px;margin-right:2px;border-radius:6px;color:inherit;text-decoration:none;border-right:1px solid var(--line);border-top-right-radius:0;border-bottom-right-radius:0}
+#home:hover{background:#f0f2f6;color:var(--acc)}
+#home svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---- Phone: 1 thanh tab gọn, bấm tab mở popup chứa nút của nhóm ---- */
 @media (max-width: 720px) {
   #bar{position:relative;flex-wrap:nowrap;gap:0;padding:4px 6px;z-index:10}
-  #mtabs{display:flex;align-items:center;gap:2px;width:100%}
+  #mtabs{display:flex;align-items:center;gap:2px;flex:1;min-width:0}
+  #home{height:48px;min-width:38px;padding:0 4px}
+  #home svg{width:21px;height:21px}
   .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;height:48px;padding:0 2px}
   .mt .lb{display:block;font-size:11px;line-height:1;color:var(--muted)}
   .mt.on .lb,.mt.open .lb{color:var(--acc)}
@@ -94,6 +100,7 @@ button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <body>
 <div id="app">
   <div id="bar">
+   <a id="home" href="https://thanhnhon2002.github.io/" title="Về trang chủ ThanhNhon Apps" aria-label="Về trang chủ ThanhNhon Apps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>
    <div id="mtabs"></div>
    <div class="row">
     <div class="grp" id="g-tools"></div>
