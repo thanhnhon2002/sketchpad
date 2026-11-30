@@ -12,6 +12,25 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Sketchpad</title>
+<script>
+/* Giao diện dùng chung cho mọi app ThanhNhon: chọn ở trang chủ, lưu ở localStorage "tn-theme" (auto | light | dark) */
+(function () {
+  var mq = matchMedia('(prefers-color-scheme: dark)');
+  function apply() {
+    var t = 'auto';
+    try { t = localStorage.getItem('tn-theme') || 'auto'; } catch (e) {}
+    var dark = t === 'dark' || (t === 'auto' && mq.matches);
+    var root = document.documentElement;
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    root.setAttribute('data-theme-pref', t);
+    document.dispatchEvent(new Event('tn-theme'));
+  }
+  apply();
+  addEventListener('storage', function (e) { if (e.key === 'tn-theme') apply(); });
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+  window.tnSetTheme = function (t) { try { localStorage.setItem('tn-theme', t); } catch (e) {} apply(); };
+})();
+</script>
 <style>
 :root{--bg:#eef0f3;--panel:#fff;--line:#d5d9e0;--acc:#2f6fed;--text:#1d2330;--muted:#6b7280}
 *{box-sizing:border-box}
@@ -95,6 +114,15 @@ button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   #zl{min-width:48px;padding:0 4px}
   #toast{bottom:12px;max-width:90%;text-align:center}
 }
+
+/* ---- Giao diện tối (chọn ở trang chủ ThanhNhon Apps). Trang giấy vẽ vẫn để trắng. ---- */
+:root[data-theme="dark"]{--bg:#0f1116;--panel:#1a1d25;--line:#2c313c;--acc:#6b9bff;--text:#e6e8ee;--muted:#9aa1b0;color-scheme:dark}
+:root[data-theme="dark"] button.on,:root[data-theme="dark"] .tab.on{background:#22304d}
+:root[data-theme="dark"] input[type=color],:root[data-theme="dark"] input[type=number]{background:#22262f;color:var(--text)}
+:root[data-theme="dark"] #toast{background:#e6e8ee;color:#111318}
+:root[data-theme="dark"] .sw{border-color:rgba(255,255,255,.35)}
+@media (hover:hover){:root[data-theme="dark"] button:hover,:root[data-theme="dark"] #home:hover{background:#262a35}}
+@media (max-width:720px){:root[data-theme="dark"] .mt.open{background:#22304d} :root[data-theme="dark"] .grp{box-shadow:0 10px 30px rgba(0,0,0,.5)} :root[data-theme="dark"] .mi .dot{border-color:rgba(255,255,255,.35)}}
 </style>
 </head>
 <body>
@@ -138,6 +166,9 @@ button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 <script>
 'use strict';
+const syncThemeColor = () => { document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'dark' ? '#1a1d25' : '#ffffff'; };
+syncThemeColor();
+document.addEventListener('tn-theme', syncThemeColor);
 const $ = s => document.querySelector(s);
 
 // ---------- Icons ----------
