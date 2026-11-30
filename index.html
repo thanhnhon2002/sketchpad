@@ -351,6 +351,7 @@ function eraseAt(pt) {
 cv.addEventListener('mousedown', e => e.preventDefault()); // keep textarea focus
 cv.addEventListener('pointerdown', e => {
   if (editing) { commitText(); return; }
+  const ae = document.activeElement; if (ae && ae !== document.body && ae !== ta) ae.blur(); // trả phím tắt về cho trang
   if (e.button === 2) return;
   cv.setPointerCapture(e.pointerId);
   const pt = toWorld(e), tol = 6 / V().s;
@@ -549,6 +550,7 @@ cFillOn.addEventListener('input', () => onStyle('fillOn', cFillOn.checked));
 cWidth.addEventListener('input', () => onStyle('width', +cWidth.value));
 cAlpha.addEventListener('input', () => onStyle('alpha', +cAlpha.value / 100));
 cSize.addEventListener('input', () => { const n = +cSize.value; if (n >= 4) onStyle('size', n); });
+cSize.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') cSize.blur(); });
 for (const el of [cStroke, cFill, cFillOn, cWidth, cAlpha, cSize]) el.addEventListener('change', () => { styleCk = false; });
 ['#1f2937', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].forEach(c => {
   const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.title = c;
@@ -700,8 +702,11 @@ addEventListener('keydown', e => {
     const d = e.shiftKey ? 10 : 1, dx = k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0, dy = k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0;
     checkpoint(); for (const o of sel) moveObj(o, o, dx, dy); changed(); e.preventDefault(); return;
   }
-  const map = { 1: 'select', 2: 'hand', 3: 'pen', 4: 'hl', 5: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text' };
-  if (map[k]) setTool(map[k]);
+  // theo vị trí phím (e.code) để bộ gõ tiếng Việt (VNI/Telex) không nuốt phím
+  const map = { Digit1: 'select', Digit2: 'hand', Digit3: 'pen', Digit4: 'hl', Digit5: 'eraser',
+    Numpad1: 'select', Numpad2: 'hand', Numpad3: 'pen', Numpad4: 'hl', Numpad5: 'eraser',
+    KeyL: 'line', KeyA: 'arrow', KeyR: 'rect', KeyO: 'ellipse', KeyT: 'text' };
+  if (map[e.code] && !e.altKey) { setTool(map[e.code]); e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; updateCursor(); } });
 
