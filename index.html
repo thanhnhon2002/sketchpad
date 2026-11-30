@@ -273,7 +273,21 @@ function union(list, padded) {
 }
 const intersects = (a, b) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
 
+// Nhớ Path2D của nét vẽ tay (loại nhiều nhất): chỉ dựng lại khi nét đổi (thêm điểm / di chuyển / co giãn)
+const pathCache = new WeakMap();
 function buildPath(o) {
+  if (o.type === 'path') {
+    const pts = o.points, l = pts[pts.length - 1];
+    const key = pts.length + '|' + pts[0][0] + ',' + pts[0][1] + '|' + l[0] + ',' + l[1];
+    const c = pathCache.get(pts);
+    if (c && c.key === key) return c.p;
+    const p = buildPathRaw(o);
+    pathCache.set(pts, { key, p });
+    return p;
+  }
+  return buildPathRaw(o);
+}
+function buildPathRaw(o) {
   const p = new Path2D();
   if (o.type === 'path') {
     const pts = o.points;
@@ -382,13 +396,34 @@ function handleAt(e) {
   const t = e.pointerType === 'touch' ? 16 : 7; // ngón tay cần vùng chạm rộng hơn
   return handles().find(h => Math.abs(h.p[0] - sx) <= t && Math.abs(h.p[1] - sy) <= t) || null;
 }
+// Lớp nền tạm khi đang vẽ nét / đường / hình mới: các đối tượng khác không đổi
+// nên chỉ vẽ chúng 1 lần, mỗi khung hình sau chỉ dán lớp nền + vẽ đối tượng đang kéo.
+let layer = null;
+function paintScene(c, v, skip) {
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  c.setTransform(dpr * v.s, 0, 0, dpr * v.s, -v.x * v.s * dpr, -v.y * v.s * dpr);
+  for (const o of O()) if (o !== skip) drawObj(c, o);
+}
 function draw() {
   raf = 0;
   updateUndoUI();
   const v = V();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, -v.x * v.s * dpr, -v.y * v.s * dpr);
-  for (const o of O()) drawObj(ctx, o);
+  const live = act && (act.k === 'draw' || act.k === 'line' || act.k === 'shape') ? act.o : null;
+  if (live) {
+    const key = [doc.cur, v.x, v.y, v.s, cv.width, cv.height, O().length].join('|');
+    if (!layer || layer.key !== key) {
+      layer ||= { cv: document.createElement('canvas') };
+      layer.cv.width = cv.width; layer.cv.height = cv.height;
+      paintScene(layer.cv.getContext('2d'), v, live);
+      layer.key = key;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer.cv, 0, 0);
+    ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, -v.x * v.s * dpr, -v.y * v.s * dpr);
+    drawObj(ctx, live);
+  } else {
+    if (layer) { layer.cv.width = layer.cv.height = 0; layer = null; }   // trả bộ nhớ
+    paintScene(ctx, v, null);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // overlay
   if (sel.length) {
