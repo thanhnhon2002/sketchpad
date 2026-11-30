@@ -50,24 +50,38 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 html,body{overscroll-behavior:none}
 button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
-/* ---- Phone: 2 hàng công cụ cuộn ngang, nút to dễ chạm ---- */
+#mtabs,.lb{display:none}
+
+/* ---- Phone: 1 thanh tab gọn, bấm tab mở popup chứa nút của nhóm ---- */
 @media (max-width: 720px) {
-  #bar{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;padding:0}
-  .row{display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:4px 6px;scrollbar-width:none}
-  .row::-webkit-scrollbar{display:none}
-  .row + .row{border-top:1px solid var(--line)}
-  .grp{flex:none}
-  .grp:last-child{border-right:0}
-  #g-edit{order:-1}            /* hoàn tác / xóa lên đầu hàng 2 */
-  button{min-width:40px;height:40px;padding:0 8px}
+  #bar{position:relative;flex-wrap:nowrap;gap:0;padding:4px 6px;z-index:10}
+  #mtabs{display:flex;align-items:center;gap:2px;width:100%}
+  .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;height:48px;padding:0 2px}
+  .mt .lb{display:block;font-size:11px;line-height:1;color:var(--muted)}
+  .mt.on .lb,.mt.open .lb{color:var(--acc)}
+  .mt.open{background:#eef3ff}
+  .mi{display:flex;align-items:center;justify-content:center;gap:4px;height:22px}
+  .mi .dot{display:block;width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+  .mi b{font-size:12px;font-weight:600;line-height:1}
+  .mq{display:flex;gap:2px;padding-left:4px;margin-left:2px;border-left:1px solid var(--line)}
+  .mq button{min-width:42px;height:44px;padding:0}
   button svg{width:21px;height:21px}
   button:hover{background:none}
-  label{flex:none;white-space:nowrap}
-  input[type=color]{width:34px;height:34px}
-  input[type=range]{width:90px;height:32px}
-  input[type=number]{height:34px;font-size:16px}
-  .sw{min-width:28px;width:28px;height:28px}
-  #swatches{gap:6px}
+
+  /* các nhóm nút: ẩn, chỉ nhóm đang mở hiện thành popup dưới thanh tab */
+  .grp{display:none;position:absolute;left:6px;right:6px;top:calc(100% + 6px);padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 10px 30px rgba(15,23,42,.18);max-height:60vh;overflow-y:auto}
+  .row:last-child .grp:last-child{border-right:1px solid var(--line)}
+  #bar[data-open="g-tools"] #g-tools,#bar[data-open="g-shapes"] #g-shapes,
+  #bar[data-open="g-edit"] #g-edit,#bar[data-open="g-file"] #g-file{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:4px}
+  .grp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:auto;min-height:64px;padding:8px 2px}
+  .grp .lb{display:block;font-size:12px;line-height:1.1;text-align:center}
+  #bar[data-open="g-style"] #g-style{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;padding:12px}
+  #g-style label{flex:none;white-space:nowrap;font-size:14px}
+  #swatches{display:flex;flex-wrap:wrap;gap:8px;width:100%;padding:0}
+  #g-style .sw{min-width:32px;width:32px;height:32px;min-height:0;padding:0}
+  input[type=color]{width:38px;height:38px}
+  input[type=range]{width:120px;height:32px}
+  input[type=number]{height:36px;font-size:16px}
   #hint{display:none}
   #foot{padding:4px 6px;gap:4px}
   .tab{height:36px}
@@ -80,6 +94,7 @@ button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <body>
 <div id="app">
   <div id="bar">
+   <div id="mtabs"></div>
    <div class="row">
     <div class="grp" id="g-tools"></div>
     <div class="grp" id="g-shapes"></div>
@@ -348,7 +363,7 @@ function setTool(t) {
   if (editing) commitText();
   tool = t; if (t !== 'select') sel = [];
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-  updateCursor(); render();
+  updateCursor(); updateMTabs(); render();
 }
 function updateCursor() { cv.style.cursor = spaceDown || tool === 'hand' ? 'grab' : ({ select: 'default', text: 'text', eraser: 'none' }[tool] || 'crosshair'); }
 const CUR = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', p1: 'move', p2: 'move' };
@@ -621,9 +636,11 @@ function syncUI() {
   }
   cStroke.value = style.stroke; cFill.value = style.fill; cFillOn.checked = style.fillOn;
   cWidth.value = style.width; $('#v-width').textContent = style.width; cAlpha.value = Math.round(style.alpha * 100); cSize.value = style.size;
+  updateMTabs();
 }
 function onStyle(key, val) {
   style[key] = val; if (key === 'width') $('#v-width').textContent = val;
+  updateMTabs();
   if (!sel.length) return;
   if (!styleCk) { checkpoint(); styleCk = true; }
   for (const o of sel) {
@@ -650,26 +667,58 @@ for (const el of [cStroke, cFill, cFillOn, cWidth, cAlpha, cSize]) el.addEventLi
 });
 
 // ---------- Toolbar ----------
-function mkBtn(parent, icon, title, fn, tool) {
-  const b = document.createElement('button'); b.innerHTML = svg(icon); b.title = title; b.onclick = fn;
+// label: tên ngắn, chỉ hiện dưới icon trong popup trên phone
+function mkBtn(parent, icon, title, fn, tool, label) {
+  const b = document.createElement('button'); b.innerHTML = svg(icon) + `<span class="lb">${label || ''}</span>`; b.title = title; b.onclick = fn;
   if (tool) b.dataset.tool = tool; parent.append(b); return b;
 }
-[['select', 'Chọn / di chuyển / co giãn (1)'], ['hand', 'Kéo trang (2, hoặc giữ Space)'], ['pen', 'Bút vẽ (3)'], ['hl', 'Bút dạ quang (4)'], ['eraser', 'Tẩy: xóa nét vẽ chạm vào (5)']]
-  .forEach(([t, ti]) => mkBtn($('#g-tools'), t, ti, () => setTool(t), t));
-[['line', 'Đường thẳng (L)'], ['arrow', 'Mũi tên (A)'], ['rect', 'Hình chữ nhật (R)'], ['round', 'Chữ nhật bo góc'], ['ellipse', 'Elip / tròn (O)'], ['tri', 'Tam giác'], ['diamond', 'Hình thoi'], ['star', 'Ngôi sao'], ['text', 'Chữ (T)']]
-  .forEach(([t, ti]) => mkBtn($('#g-shapes'), t, ti, () => setTool(t), t));
-mkBtn($('#g-edit'), 'undo', 'Hoàn tác (Ctrl+Z)', undo);
-mkBtn($('#g-edit'), 'redo', 'Làm lại (Ctrl+Y)', redo);
-mkBtn($('#g-edit'), 'dup', 'Nhân bản (Ctrl+D)', dup);
-mkBtn($('#g-edit'), 'front', 'Đưa lên trên cùng', () => order(true));
-mkBtn($('#g-edit'), 'back', 'Đưa xuống dưới cùng', () => order(false));
-mkBtn($('#g-edit'), 'del', 'Xóa phần đang chọn (Delete)', delSel);
-mkBtn($('#g-file'), 'page', 'Trang trắng mới', addPage);
-mkBtn($('#g-file'), 'image', 'Chèn ảnh từ máy (hoặc Ctrl+V / kéo thả)', () => pickFile('image/*'));
-mkBtn($('#g-file'), 'png', 'Xuất PNG (phần đang chọn, hoặc cả trang)', exportPNG);
-mkBtn($('#g-file'), 'copy', 'Copy ảnh PNG vào clipboard', copyPNG);
-mkBtn($('#g-file'), 'save', 'Lưu file .json (Ctrl+S)', saveFile);
-mkBtn($('#g-file'), 'open', 'Mở file .json', () => pickFile('.json,application/json'));
+const TOOL_A = [['select', 'Chọn / di chuyển / co giãn (1)', 'Chọn'], ['hand', 'Kéo trang (2, hoặc giữ Space)', 'Kéo trang'], ['pen', 'Bút vẽ (3)', 'Bút'], ['hl', 'Bút dạ quang (4)', 'Dạ quang'], ['eraser', 'Tẩy: xóa nét vẽ chạm vào (5)', 'Tẩy']];
+const TOOL_B = [['line', 'Đường thẳng (L)', 'Đường'], ['arrow', 'Mũi tên (A)', 'Mũi tên'], ['rect', 'Hình chữ nhật (R)', 'Chữ nhật'], ['round', 'Chữ nhật bo góc', 'Bo góc'], ['ellipse', 'Elip / tròn (O)', 'Elip'], ['tri', 'Tam giác', 'Tam giác'], ['diamond', 'Hình thoi', 'Thoi'], ['star', 'Ngôi sao', 'Sao'], ['text', 'Chữ (T)', 'Chữ']];
+TOOL_A.forEach(([t, ti, lb]) => mkBtn($('#g-tools'), t, ti, () => setTool(t), t, lb));
+TOOL_B.forEach(([t, ti, lb]) => mkBtn($('#g-shapes'), t, ti, () => setTool(t), t, lb));
+mkBtn($('#g-edit'), 'undo', 'Hoàn tác (Ctrl+Z)', undo, null, 'Hoàn tác');
+mkBtn($('#g-edit'), 'redo', 'Làm lại (Ctrl+Y)', redo, null, 'Làm lại');
+mkBtn($('#g-edit'), 'dup', 'Nhân bản (Ctrl+D)', dup, null, 'Nhân bản');
+mkBtn($('#g-edit'), 'front', 'Đưa lên trên cùng', () => order(true), null, 'Lên trên');
+mkBtn($('#g-edit'), 'back', 'Đưa xuống dưới cùng', () => order(false), null, 'Xuống dưới');
+mkBtn($('#g-edit'), 'del', 'Xóa phần đang chọn (Delete)', delSel, null, 'Xóa');
+mkBtn($('#g-file'), 'page', 'Trang trắng mới', addPage, null, 'Trang mới');
+mkBtn($('#g-file'), 'image', 'Chèn ảnh từ máy (hoặc Ctrl+V / kéo thả)', () => pickFile('image/*'), null, 'Chèn ảnh');
+mkBtn($('#g-file'), 'png', 'Xuất PNG (phần đang chọn, hoặc cả trang)', exportPNG, null, 'Xuất PNG');
+mkBtn($('#g-file'), 'copy', 'Copy ảnh PNG vào clipboard', copyPNG, null, 'Copy ảnh');
+mkBtn($('#g-file'), 'save', 'Lưu file .json (Ctrl+S)', saveFile, null, 'Lưu file');
+mkBtn($('#g-file'), 'open', 'Mở file .json', () => pickFile('.json,application/json'), null, 'Mở file');
+
+// ---------- Phone: thanh tab gọn, bấm tab mở popup chứa nút của nhóm ----------
+const bar = $('#bar');
+const MTABS = [['g-tools', 'Vẽ'], ['g-shapes', 'Hình'], ['g-style', 'Màu'], ['g-edit', 'Sửa'], ['g-file', 'File']];
+const mtabs = $('#mtabs');
+MTABS.forEach(([g, lb]) => {
+  const b = document.createElement('button'); b.className = 'mt'; b.dataset.g = g;
+  b.innerHTML = `<span class="mi"></span><span class="lb">${lb}</span>`;
+  b.onclick = () => openPop(bar.dataset.open === g ? '' : g);
+  mtabs.append(b);
+});
+const mq = document.createElement('div'); mq.className = 'mq'; mtabs.append(mq); // hoàn tác / làm lại luôn hiện
+mkBtn(mq, 'undo', 'Hoàn tác', undo); mkBtn(mq, 'redo', 'Làm lại', redo);
+function openPop(g) { bar.dataset.open = g; updateMTabs(); }
+matchMedia('(max-width: 720px)').addEventListener('change', () => openPop(''));
+function updateMTabs() {
+  const inA = TOOL_A.some(x => x[0] === tool), inB = TOOL_B.some(x => x[0] === tool);
+  for (const b of mtabs.querySelectorAll('.mt')) {
+    const g = b.dataset.g, mi = b.querySelector('.mi');
+    if (g === 'g-tools') mi.innerHTML = svg(inA ? tool : 'pen');
+    else if (g === 'g-shapes') mi.innerHTML = svg(inB ? tool : 'rect');
+    else if (g === 'g-style') mi.innerHTML = `<i class="dot" style="background:${style.stroke}"></i><b>${style.width}</b>`;
+    else mi.innerHTML = svg(g === 'g-edit' ? 'dup' : 'open');
+    b.classList.toggle('on', (g === 'g-tools' && inA) || (g === 'g-shapes' && inB));
+    b.classList.toggle('open', bar.dataset.open === g);
+  }
+}
+// chọn xong 1 nút thì đóng popup (trừ nhóm Màu: còn chỉnh tiếp)
+bar.addEventListener('click', e => { const b = e.target.closest('.grp button'); if (b && !b.closest('#g-style')) openPop(''); });
+// chạm ra ngoài thanh công cụ: đóng popup
+document.addEventListener('pointerdown', e => { if (bar.dataset.open && !bar.contains(e.target)) { openPop(''); e.stopPropagation(); } }, true);
 $('#z-out').innerHTML = svg('minus'); $('#z-in').innerHTML = svg('plus');
 $('#z-out').onclick = () => zoomAt(W / 2, H / 2, V().s / 1.25);
 $('#z-in').onclick = () => zoomAt(W / 2, H / 2, V().s * 1.25);
