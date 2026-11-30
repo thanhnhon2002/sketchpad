@@ -2,16 +2,20 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
 <title>Sketchpad</title>
 <style>
 :root{--bg:#eef0f3;--panel:#fff;--line:#d5d9e0;--acc:#2f6fed;--text:#1d2330;--muted:#6b7280}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:13px system-ui,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg);overflow:hidden}
-#app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100%;height:100dvh}
 #bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
 .grp{display:flex;align-items:center;gap:2px;padding-right:6px;border-right:1px solid var(--line)}
-.grp:last-child{border-right:0}
+.row{display:contents}
+.row:last-child .grp:last-child{border-right:0}
 button{display:grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;color:inherit;font:inherit}
 button:hover{background:#f0f2f6}
 button.on{background:#e3ecff;border-color:var(--acc);color:var(--acc)}
@@ -29,7 +33,8 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:.92}
 #foot{display:flex;align-items:center;gap:8px;padding:4px 8px;background:var(--panel);border-top:1px solid var(--line)}
-#tabs{display:flex;align-items:center;gap:4px;flex:1;overflow-x:auto}
+#tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.zoom{flex:none}
 .tab{display:flex;align-items:center;gap:2px;height:30px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;white-space:nowrap;user-select:none}
 .tab.on{border-color:var(--acc);background:#e3ecff;color:var(--acc)}
 .tab button{min-width:22px;height:22px;padding:0}
@@ -37,14 +42,45 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 .zoom{display:flex;align-items:center;gap:2px}
 #zl{min-width:52px}
 #hint{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+html,body{overscroll-behavior:none}
+button,.tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* ---- Phone: 2 hàng công cụ cuộn ngang, nút to dễ chạm ---- */
+@media (max-width: 720px) {
+  #bar{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;padding:0}
+  .row{display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:4px 6px;scrollbar-width:none}
+  .row::-webkit-scrollbar{display:none}
+  .row + .row{border-top:1px solid var(--line)}
+  .grp{flex:none}
+  .grp:last-child{border-right:0}
+  #g-edit{order:-1}            /* hoàn tác / xóa lên đầu hàng 2 */
+  button{min-width:40px;height:40px;padding:0 8px}
+  button svg{width:21px;height:21px}
+  button:hover{background:none}
+  label{flex:none;white-space:nowrap}
+  input[type=color]{width:34px;height:34px}
+  input[type=range]{width:90px;height:32px}
+  input[type=number]{height:34px;font-size:16px}
+  .sw{min-width:28px;width:28px;height:28px}
+  #swatches{gap:6px}
+  #hint{display:none}
+  #foot{padding:4px 6px;gap:4px}
+  .tab{height:36px}
+  .tab button{min-width:28px;height:28px}
+  #zl{min-width:48px;padding:0 4px}
+  #toast{bottom:12px;max-width:90%;text-align:center}
+}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="bar">
+   <div class="row">
     <div class="grp" id="g-tools"></div>
     <div class="grp" id="g-shapes"></div>
-    <div class="grp">
+   </div>
+   <div class="row">
+    <div class="grp" id="g-style">
       <label title="Màu nét / màu chữ"><input type="color" id="c-stroke"></label>
       <div id="swatches"></div>
       <label title="Tô nền cho hình khối"><input type="checkbox" id="c-fillon">Nền <input type="color" id="c-fill"></label>
@@ -54,6 +90,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
     </div>
     <div class="grp" id="g-edit"></div>
     <div class="grp" id="g-file"></div>
+   </div>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -266,7 +303,8 @@ function handles() {
 }
 function handleAt(e) {
   const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
-  return handles().find(h => Math.abs(h.p[0] - sx) <= 7 && Math.abs(h.p[1] - sy) <= 7) || null;
+  const t = e.pointerType === 'touch' ? 16 : 7; // ngón tay cần vùng chạm rộng hơn
+  return handles().find(h => Math.abs(h.p[0] - sx) <= t && Math.abs(h.p[1] - sy) <= t) || null;
 }
 function draw() {
   raf = 0;
@@ -349,18 +387,60 @@ function eraseAt(pt) {
 }
 
 cv.addEventListener('mousedown', e => e.preventDefault()); // keep textarea focus
+// ---------- Touch: 2 ngón = pinch zoom + kéo trang ----------
+const touches = new Map(); let pinch = null, touchLock = false, lastTap = {};
+function tp() { const [a, b] = [...touches.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
+function startPinch() {
+  const r = cv.getBoundingClientRect(), p = tp(), v = V();
+  pinch = { ...p, r, s: v.s, wx: (p.mx - r.left) / v.s + v.x, wy: (p.my - r.top) / v.s + v.y };
+}
+function movePinch() {
+  const p = tp(), v = V(), ns = Math.min(8, Math.max(.1, pinch.s * p.d / pinch.d));
+  v.s = ns; v.x = pinch.wx - (p.mx - pinch.r.left) / ns; v.y = pinch.wy - (p.my - pinch.r.top) / ns;
+  $('#zl').textContent = Math.round(ns * 100) + '%'; render();
+}
+function cancelAct() { // ngón thứ 2 chạm vào: bỏ nét / thao tác vừa bắt đầu
+  const a = act; act = null; if (!a) return;
+  if (a.k === 'draw' || a.k === 'line' || a.k === 'shape') { P().objects = O().filter(o => o !== a.o); hs().u.pop(); }
+  else if ((a.k === 'move' || a.k === 'resize' || a.k === 'erase') && a.done) { P().objects = hs().u.pop(); sel = []; }
+  render();
+}
 cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2) { cancelAct(); if (editing) commitText(); try { cv.setPointerCapture(e.pointerId); } catch {} startPinch(); return; }
+    if (pinch || touchLock) return;
+  }
+  onDown(e);
+  if (act) act.pid = e.pointerId;
+});
+function onUp(e) {
+  if (e.pointerType === 'touch') {
+    touches.delete(e.pointerId);
+    if (pinch) { if (touches.size < 2) { pinch = null; touchLock = touches.size > 0; saveSoon(); } return; }
+    if (!touches.size) touchLock = false;
+    if (touchLock) return;
+  }
+  if (act && act.pid != null && act.pid !== e.pointerId) return;
+  endAct();
+}
+
+function onDown(e) {
   if (editing) { commitText(); return; }
   const ae = document.activeElement; if (ae && ae !== document.body && ae !== ta) ae.blur(); // trả phím tắt về cho trang
   if (e.button === 2) return;
-  cv.setPointerCapture(e.pointerId);
-  const pt = toWorld(e), tol = 6 / V().s;
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  const pt = toWorld(e), tol = (e.pointerType === 'touch' ? 14 : 6) / V().s;
   lastPt = pt;
   if (e.button === 1 || spaceDown || tool === 'hand') { act = { k: 'pan', sx: e.clientX, sy: e.clientY, vx: V().x, vy: V().y }; cv.style.cursor = 'grabbing'; return; }
   if (tool === 'select') {
+    const o = topHit(pt, tol);
+    if (e.pointerType !== 'mouse') { // double-tap chữ để sửa (cảm ứng) — xét trước handle vì chữ nhỏ dễ trúng handle
+      if (o && o.type === 'text' && lastTap.o === o && e.timeStamp - lastTap.t < 400) { lastTap = {}; editText(o); return; }
+      lastTap = o && o.type === 'text' ? { o, t: e.timeStamp } : {};
+    }
     const h = handleAt(e);
     if (h) { act = { k: 'resize', h: h.k, start: pt, box: union(sel, false), orig: sel.map(clone), done: false }; return; }
-    const o = topHit(pt, tol);
     if (o) {
       if (e.shiftKey) sel = sel.includes(o) ? sel.filter(x => x !== o) : [...sel, o];
       else if (!sel.includes(o)) sel = [o];
@@ -378,9 +458,15 @@ cv.addEventListener('pointerdown', e => {
   else if (isLine({ type: tool })) { o = { type: tool, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, ...base }; k = 'line'; }
   else { o = { type: tool, x: pt.x, y: pt.y, w: 0, h: 0, ...base, fill: style.fillOn ? style.fill : null }; k = 'shape'; }
   O().push(o); act = { k, o, start: pt }; render();
-});
+}
 
 cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { movePinch(); return; }
+    if (touchLock) return;
+  }
+  if (act && act.pid != null && act.pid !== e.pointerId) return;
   const pt = toWorld(e); lastPt = pt;
   if (!act) {
     if (tool === 'select' && !spaceDown) { const h = handleAt(e); cv.style.cursor = h ? CUR[h.k] : topHit(pt, 6 / V().s) ? 'move' : 'default'; }
@@ -440,8 +526,8 @@ function endAct() {
   if (a.k === 'pan') updateCursor();
   syncUI(); changed();
 }
-cv.addEventListener('pointerup', endAct);
-cv.addEventListener('pointercancel', endAct);
+cv.addEventListener('pointerup', onUp);
+cv.addEventListener('pointercancel', onUp);
 cv.addEventListener('pointerleave', () => { if (tool === 'eraser' && !act) { lastPt = null; render(); } });
 cv.addEventListener('dblclick', e => {
   if (tool !== 'select') return;
