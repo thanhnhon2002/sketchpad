@@ -48,7 +48,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
       <label title="Màu nét / màu chữ"><input type="color" id="c-stroke"></label>
       <div id="swatches"></div>
       <label title="Tô nền cho hình khối"><input type="checkbox" id="c-fillon">Nền <input type="color" id="c-fill"></label>
-      <label title="Độ dày nét">Nét <input type="range" id="c-width" min="1" max="40"><span id="v-width"></span></label>
+      <label title="Độ dày nét ([ giảm, ] tăng)">Nét <input type="range" id="c-width" min="1" max="40"><span id="v-width"></span></label>
       <label title="Độ đậm (trong suốt)">Đậm <input type="range" id="c-alpha" min="10" max="100"></label>
       <label title="Cỡ chữ">Cỡ chữ <input type="number" id="c-size" min="6" max="400"></label>
     </div>
@@ -67,7 +67,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
       <button id="zl" title="Về 100%">100%</button>
       <button id="z-in" title="Phóng to"></button>
     </div>
-    <div id="hint">Ctrl+V dán ảnh · Shift: giữ tỉ lệ / góc 15° · Space+kéo: kéo trang · Ctrl+cuộn: zoom · Double-click chữ để sửa</div>
+    <div id="hint">Ctrl+V dán ảnh · [ ]: giảm / tăng nét · Shift: giữ tỉ lệ / góc 15° · Space+kéo: kéo trang · Ctrl+cuộn: zoom · Double-click chữ để sửa</div>
   </div>
 </div>
 <input type="file" id="file" multiple hidden>
@@ -701,6 +701,10 @@ addEventListener('keydown', e => {
   if (e.key.startsWith('Arrow') && sel.length) {
     const d = e.shiftKey ? 10 : 1, dx = k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0, dy = k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0;
     checkpoint(); for (const o of sel) moveObj(o, o, dx, dy); changed(); e.preventDefault(); return;
+  }
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    const w = Math.min(40, Math.max(1, style.width + (e.code === 'BracketRight' ? 1 : -1)));
+    cWidth.value = w; onStyle('width', w); styleCk = false; toast('Nét: ' + w); e.preventDefault(); return;
   }
   // theo vị trí phím (e.code) để bộ gõ tiếng Việt (VNI/Telex) không nuốt phím
   const map = { Digit1: 'select', Digit2: 'hand', Digit3: 'pen', Digit4: 'hl', Digit5: 'eraser',
